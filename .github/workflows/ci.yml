@@ -127,9 +127,14 @@ jobs:
       - name: Verify the setup token prompt
         # Named here for the same reason as the step below. This one drives a real pty,
         # because the prompt only behaves like a prompt when stdin is a terminal, and
-        # TUTORIAL.md teaches it in preference to --token= -- so its no-echo property is
+        # TUTORIAL.md documents it as hidden, so its no-echo property is
         # a documented promise and not an implementation detail.
         run: bash testing/test-setup-token-prompt.sh
+
+      - name: Verify setup token transport
+        # The bootstrap must keep the token out of argv and download environments.
+        # Check both input routes and refuse incompatible releases before launch.
+        run: bash testing/test-setup-token-transport.sh
 
       - name: Verify teardown token transport
         # The teardown token and the tenant's Telegram bot token must stay out of every

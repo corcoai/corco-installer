@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# The token PROMPT route, which TUTORIAL.md now teaches in preference to --token=.
+# The hidden token prompt route documented in TUTORIAL.md.
 #
 # It is exercised on a real terminal rather than asserted from the source, for the reason
 # the teardown prompt test gives: the prompt only behaves like a prompt when stdin is a
@@ -13,12 +13,7 @@
 # have moved the token from the customer's shell history to their screen, which is worse:
 # scrollback is read by anyone glancing at the display and outlives the process.
 #
-# What this route does NOT remove is stated plainly here so nobody reads a stronger claim
-# into it. `launch_main_setup` still passes --token=<value> to the release's own
-# deployment/scripts/setup.sh, so the token is in THAT process's argv either way. The
-# prompt removes it from the customer's shell history and from this bootstrap's argv,
-# which is the persistent half; the inner script's argv is a corco-platform contract and
-# is not this script's to change.
+# The release receives the prompted token through its environment, not argv.
 
 set -euo pipefail
 
@@ -31,6 +26,7 @@ MOCK_BIN="$TEMP_DIR/mock-bin"
 PACKAGE_DIR="$TEMP_DIR/package"
 RELEASE_ARCHIVE="$TEMP_DIR/release.tar.gz"
 ARGUMENT_CAPTURE="$TEMP_DIR/arguments"
+ENV_CAPTURE="$TEMP_DIR/environment"
 READY_FILE="$TEMP_DIR/main-setup-ready"
 mkdir -p "$MOCK_BIN" "$PACKAGE_DIR/deployment/scripts"
 
@@ -114,6 +110,7 @@ printf '%s\n' \
     '#!/bin/bash' \
     'set -euo pipefail' \
     'printf "%s\n" "$@" > "$TEST_ARGUMENT_CAPTURE"' \
+    'printf "%s\n" "${CORCO_SETUP_TOKEN:-}" > "$TEST_ENV_CAPTURE"' \
     ': > "$TEST_READY_FILE"' \
     'exit 0' \
     '# Never executed. It exists because the capability check is a grep over this file' \
@@ -151,6 +148,7 @@ printf '%s\n' \
     > "$DRIVER"
 chmod +x "$DRIVER"
 
+export TEST_ENV_CAPTURE="$ENV_CAPTURE"
 export TEST_ARGUMENT_CAPTURE="$ARGUMENT_CAPTURE"
 export TEST_MOCK_BIN="$MOCK_BIN"
 export TEST_PROMPT_TOKEN="$PROMPT_TOKEN"
@@ -207,7 +205,7 @@ grep -Fq "Setup Token" "$PTY_OUTPUT" \
     || fail "the script did not ask for the token on a terminal"
 
 # 2. The token is not echoed. This is what -s buys, and it is the whole reason the
-#    tutorial can prefer this route to --token=.
+#    tutorial can promise a hidden prompt.
 if grep -Fq "$PROMPT_TOKEN" "$PTY_OUTPUT"; then
     fail "the token prompt echoed the token into the terminal transcript"
 fi
@@ -223,7 +221,10 @@ if [ ! -f "$ARGUMENT_CAPTURE" ]; then
 fi
 grep -Fxq -- "--resume" "$ARGUMENT_CAPTURE" \
     || fail "the prompt route dropped --resume on the way to the release setup script"
-grep -Fxq -- "--token=$PROMPT_TOKEN" "$ARGUMENT_CAPTURE" \
-    || fail "the release setup script did not receive the prompted token"
+grep -Fxq -- "$PROMPT_TOKEN" "$ENV_CAPTURE" \
+    || fail "the release environment did not receive the prompted token"
+if grep -Fq -- "$PROMPT_TOKEN" "$ARGUMENT_CAPTURE"; then
+    fail "the release argv contains the prompted token"
+fi
 
 echo "setup token prompt regression test passed"

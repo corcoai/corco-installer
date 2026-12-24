@@ -5,6 +5,7 @@
 # This script runs in the public corco-installer repo:
 # github.com/corcoai/corco-installer. It downloads the secure source package
 # and launches the real installer.
+# The setup token is read from the environment or a hidden prompt, never argv.
 #
 # Because it executes what it downloads, it verifies the package against the
 # SHA-256 the setup service publishes before extracting anything. A missing or
@@ -16,6 +17,12 @@
 # ============================================================================
 
 set -euo pipefail
+
+# Read the environment once before any child starts, then remove the export.
+# The other input route is the hidden prompt (also reads a pipe).
+# argv is visible in ps and /proc/<pid>/cmdline for the whole run.
+TOKEN="${CORCO_SETUP_TOKEN:-}"
+unset CORCO_SETUP_TOKEN
 
 # Configuration
 SETUP_SERVICE_URL="https://setup.corco.ai"
@@ -52,11 +59,13 @@ echo ""
 # Parse only the public bootstrap's interface. Saved-answer mode is forwarded to
 # the verified installer from the downloaded package; arbitrary arguments are not.
 parse_bootstrap_arguments() {
-    TOKEN=""
     FORWARD_SETUP_ARGUMENTS=()
     for argument in "$@"; do
         case $argument in
-            --token=*) TOKEN="${argument#*=}" ;;
+            --token=*|--token)
+                echo 'Error: token arguments are refused. Use CORCO_SETUP_TOKEN=<token> ./setup.sh [options] or ./setup.sh [options] (hidden prompt).' >&2
+                return 1
+                ;;
             --resume|--reuse-saved|--upgrade|--bootstrap-operator-access)
                 FORWARD_SETUP_ARGUMENTS+=("$argument")
                 ;;
@@ -86,8 +95,11 @@ parse_bootstrap_arguments() {
 
 launch_main_setup() {
     local setup_script=$1
+    grep -Fq -- '${CORCO_SETUP_TOKEN:-}' "$setup_script" || {
+        echo "Error: downloaded release ${RELEASE_VERSION:-unknown} does not accept the setup token outside argv (CORCO_SETUP_TOKEN)." >&2
+        return 1
+    }
     local setup_arguments=(
-        --token="$TOKEN"
         --domain="$DOMAIN"
         --consultant="$CONSULTANT"
     )
@@ -121,26 +133,16 @@ launch_main_setup() {
     # Give interactive setup commands the controlling terminal when available,
     # while detached automation keeps its inherited noninteractive stdin.
     if ( : </dev/tty ) 2>/dev/null; then
-        "$setup_script" "${setup_arguments[@]}" </dev/tty
+        CORCO_SETUP_TOKEN="$TOKEN" "$setup_script" "${setup_arguments[@]}" </dev/tty
     else
-        "$setup_script" "${setup_arguments[@]}"
+        CORCO_SETUP_TOKEN="$TOKEN" "$setup_script" "${setup_arguments[@]}"
     fi
 }
 
 parse_bootstrap_arguments "$@"
 
-# If no token provided, prompt for it.
-#
-# -s, matching teardown.sh's own prompt, and it is not cosmetic. Without it the token is
-# echoed to the screen, which puts it in the terminal scrollback and in whatever
-# transcript or session recording the environment keeps -- and Cloud Shell keeps one.
-# That is a worse place for it than argv, because scrollback is read by anyone who
-# glances at the screen and outlives the process. TUTORIAL.md now teaches this prompt in
-# preference to --token=, so it has to be the safer route in fact and not just in
-# intention.
-#
-# read still reads a pipe when stdin is not a terminal, so this changes nothing for the
-# non-interactive path that test-setup-stdin.sh covers.
+# If the environment supplied no token, ask without echoing it into scrollback.
+# read also reads one line from a pipe when stdin is not a terminal.
 if [ -z "$TOKEN" ]; then
     echo -e "${YELLOW}Please enter your setup token.${NC}"
     echo -e "You can find this on your setup page at ${CYAN}setup.corco.ai${NC}"

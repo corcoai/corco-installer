@@ -4,7 +4,7 @@
 
 ## Run Setup
 
-Copy the **setup command** from your setup page, paste it in the terminal, and press **Enter**. It already contains your setup token.
+Copy the **setup command** from your setup page, paste it in the terminal, and press **Enter**. It supplies your setup token through `CORCO_SETUP_TOKEN=<token> ./setup.sh`.
 
 If you would rather not go back to that page, run the script on its own and it will ask for the token:
 
@@ -16,8 +16,7 @@ Either way the script detects your domain and configures everything from there.
 
 ## Public Setup Options
 
-The public bootstrap accepts `--token=<token>` and the six forwarding options below.
-It rejects every other argument before downloading or running a release.
+The public bootstrap reads `CORCO_SETUP_TOKEN` or asks for the token at a hidden prompt. It accepts the six forwarding options below and rejects every other argument before downloading or running a release.
 
 | Option | Behavior |
 |--------|----------|
@@ -28,11 +27,11 @@ It rejects every other argument before downloading or running a release.
 | `--allow-destructive-plan=<sha256>` | Compatibility alias normalized by the bootstrap to `--approve-destructive-plan=<sha256>` before the verified release is launched. |
 | `--telegram-webhook-cutover-from=<https-url>` | Authorizes moving the bot only when Telegram's live current webhook exactly matches this URL. The approval is ephemeral and is never saved or reused. |
 
-`--token=<token>` uses an equals sign. `--token <token>`, bare approval flags, values attached to mode flags such as `--resume=true`, and unknown options are not part of the public interface.
+Both `--token=<token>` and `--token <token>` are refused. Bare approval flags, values attached to mode flags such as `--resume=true`, and unknown options are also refused.
 
-**Prefer leaving the token off the command line.** Every rerun below is written without it, because the script asks for it and does not display what you type. A token typed as `--token=...` is written into your shell history, where it stays after the run and after the token itself has expired; it is also visible in the process list while the script runs. Neither is true of the prompt. The `--token=` form still works and is what the setup page's own copy-paste command uses, so nothing you were given stops working -- it is simply not the form to type by hand.
+Run `./setup.sh` to enter the token at a hidden prompt. The prompt does not display what you type and also reads one line from a pipe. The setup page supplies `CORCO_SETUP_TOKEN=<token> ./setup.sh`; this environment value is read once and removed before any child process starts.
 
-One thing the prompt does not change: the release's own installer still receives the token as an argument, so it appears in that process's arguments either way. What the prompt removes is the copy that outlives the run.
+The release installer receives the token in its environment, not its arguments. The bootstrap sets `CORCO_SETUP_TOKEN` only for that child, so its download programs do not inherit it.
 
 ### Resume an Interactive Run
 
@@ -105,3 +104,11 @@ These options do not select a release version. The setup service chooses the pac
 Before launch, the bootstrap checks the downloaded `deployment/scripts/setup.sh` for every requested mode. Either destructive-plan spelling also requires that release to advertise hash-bound destructive-plan support. Capability detection is based on the downloaded script, not on a minimum or maximum SemVer: a lower reported version that contains the capability is forwarded, while a higher reported version without it is rejected.
 
 If any requested option is unsupported, the bootstrap reports the downloaded release version and exits without running its setup script. This can occur when the public bootstrap is updated before a compatible platform release is promoted. Wait for the compatible release, then rerun the same command; do not remove a safety flag merely to bypass the compatibility check.
+
+## Setup Token Transport (CORCO-3208)
+
+The two input routes are `CORCO_SETUP_TOKEN=<token> ./setup.sh` and the hidden prompt from `./setup.sh`. The bootstrap refuses both spellings of `--token` before any network call. It keeps the token in a shell variable and sends it only through `CORCO_SETUP_TOKEN` in the release installer's environment.
+
+Before checking forwarded flags, the bootstrap checks the downloaded script for the literal `${CORCO_SETUP_TOKEN:-}`. A release without this capability is refused, with no fallback to command-line arguments. `testing/test-setup-token-transport.sh` tests these routes and refusals with fake downloads and a fixture token.
+
+Before the installer `release` branch moves to a commit with this change, the setup service must serve a platform release built from corco-platform commit `0af4d9c7` or later, and the `setup-landing` revision that prints `CORCO_SETUP_TOKEN=<token> ./setup.sh` must be live. Otherwise the old page command `./setup.sh --token=...` is refused. Moving `release` and deploying `setup-landing` each require a fresh named go.

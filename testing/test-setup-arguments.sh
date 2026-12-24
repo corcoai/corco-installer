@@ -21,6 +21,7 @@ fail() {
 printf '%s\n' \
     '#!/bin/bash' \
     'set -euo pipefail' \
+    '[[ ! ${CORCO_SETUP_TOKEN+x} ]] || exit 91' \
     'output_file=""' \
     'url=""' \
     'config_source=""' \
@@ -87,7 +88,7 @@ build_release() {
     local name=$1
     shift
     local archive="$TEMP_DIR/${name}.tar.gz"
-    printf '%s\n' "$@" > "$PACKAGE_DIR/deployment/scripts/setup.sh"
+    printf '%s\n' "$@" '# ${CORCO_SETUP_TOKEN:-}' > "$PACKAGE_DIR/deployment/scripts/setup.sh"
     tar -czf "$archive" -C "$PACKAGE_DIR" deployment
     printf '%s\n' "$archive"
 }
@@ -174,6 +175,7 @@ run_bootstrap() {
     (
         cd "$run_dir"
         env -u TERM \
+        CORCO_SETUP_TOKEN=test-token \
         TEST_RELEASE_ARCHIVE="$archive" \
         TEST_RELEASE_SHA256="$(release_sha256 "$archive")" \
         TEST_RELEASE_VERSION="$version" \
@@ -190,13 +192,12 @@ assert_forwarded() {
     local capture_file="$TEMP_DIR/capture-$label"
     local expected_file="$TEMP_DIR/expected-$label"
 
-    if ! run_bootstrap "$label" "$SUPPORTED_RELEASE" "$version" --token=test-token "$@"; then
+    if ! run_bootstrap "$label" "$SUPPORTED_RELEASE" "$version" "$@"; then
         sed -n '1,200p' "$TEMP_DIR/output-$label" >&2
         fail "$label was rejected"
     fi
     {
         printf '%s\n' \
-            '--token=test-token' \
             '--domain=example.test' \
             '--consultant=support@example.test'
         if [ "$#" -gt 0 ]; then
@@ -209,7 +210,7 @@ assert_forwarded() {
 assert_rejected_before_release() {
     local label=$1
     shift
-    if run_bootstrap "$label" "$SUPPORTED_RELEASE" "v1.4.0" --token=test-token "$@"; then
+    if run_bootstrap "$label" "$SUPPORTED_RELEASE" "v1.4.0" "$@"; then
         fail "$label unexpectedly passed"
     fi
     [ ! -e "$TEMP_DIR/capture-$label" ] || fail "$label invoked the downloaded release"
@@ -221,7 +222,7 @@ assert_release_rejected() {
     local version=$3
     local expected_message=$4
     shift 4
-    if run_bootstrap "$label" "$archive" "$version" --token=test-token "$@"; then
+    if run_bootstrap "$label" "$archive" "$version" "$@"; then
         fail "$label unexpectedly reached the downloaded release"
     fi
     grep -Fq -- "$expected_message" "$TEMP_DIR/output-$label" \
@@ -230,13 +231,11 @@ assert_release_rejected() {
 }
 
 # Every public forwarding path is asserted independently so removing any one case fails.
-if ! run_bootstrap unset-term "$SUPPORTED_RELEASE" "v0.0.1" \
-    --token=test-token; then
+if ! run_bootstrap unset-term "$SUPPORTED_RELEASE" "v0.0.1"; then
     sed -n '1,200p' "$TEMP_DIR/output-unset-term" >&2
     fail "bootstrap aborted before launch when TERM was unset"
 fi
 printf '%s\n' \
-    '--token=test-token' \
     '--domain=example.test' \
     '--consultant=support@example.test' > "$TEMP_DIR/expected-unset-term"
 cmp "$TEMP_DIR/expected-unset-term" "$TEMP_DIR/capture-unset-term" \
@@ -252,12 +251,11 @@ assert_forwarded upgrade-approved "v0.0.1" --upgrade --approve-destructive-plan=
 assert_forwarded telegram-cutover "v0.0.1" --upgrade --telegram-webhook-cutover-from="$CUTOVER_URL"
 
 if ! run_bootstrap allow-hash-alias "$CANONICAL_HASH_RELEASE" "v0.0.1" \
-    --token=test-token --allow-destructive-plan="$VALID_HASH"; then
+    --allow-destructive-plan="$VALID_HASH"; then
     sed -n '1,200p' "$TEMP_DIR/output-allow-hash-alias" >&2
     fail "allow-hash-alias was rejected by a canonical-only release"
 fi
 printf '%s\n' \
-    '--token=test-token' \
     '--domain=example.test' \
     '--consultant=support@example.test' \
     "--approve-destructive-plan=$VALID_HASH" > "$TEMP_DIR/expected-allow-hash-alias"
@@ -272,6 +270,7 @@ assert_rejected_before_release bare-allow --allow-destructive-plan
 assert_rejected_before_release bare-telegram-cutover --telegram-webhook-cutover-from
 assert_rejected_before_release insecure-telegram-cutover --telegram-webhook-cutover-from=http://old.example.test
 assert_rejected_before_release split-token --token test-token
+assert_rejected_before_release equals-token --token=test-token
 assert_rejected_before_release internal-domain --domain=example.test
 
 # Capability detection, not the reported SemVer, controls forwarding.
@@ -302,7 +301,7 @@ for hash_option in approve-destructive-plan allow-destructive-plan; do
     for invalid_hash in "" "abc123" "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789"; do
         label="invalid-${hash_option}-${#invalid_hash}"
         if run_bootstrap "$label" "$STRICT_HASH_RELEASE" "v1.4.0" \
-            --token=test-token --"$hash_option"="$invalid_hash"; then
+            --"$hash_option"="$invalid_hash"; then
             fail "$label unexpectedly passed release hash validation"
         fi
         [ ! -e "$TEMP_DIR/capture-$label" ] || fail "$label completed the downloaded release"

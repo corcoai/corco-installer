@@ -85,6 +85,7 @@ chmod +x "$MOCK_BIN/clear"
 printf '%s\n' \
     '#!/bin/bash' \
     'set -euo pipefail' \
+    '# ${CORCO_SETUP_TOKEN:-}' \
     ': > "$TEST_READY_FILE"' \
     'if ! IFS= read -r response; then' \
     '    echo "MAIN_SETUP_EOF" >&2' \
@@ -109,12 +110,13 @@ printf '%s\n' \
     'run_dir=$(mktemp -d "$TEST_TEMP_DIR/run.XXXXXX")' \
     'cd "$run_dir"' \
     'cat "$TEST_SETUP_SCRIPT" | env -u TERM \
+        CORCO_SETUP_TOKEN=test-token \
         TEST_RELEASE_ARCHIVE="$TEST_RELEASE_ARCHIVE" \
         TEST_RELEASE_SHA256="$TEST_RELEASE_SHA256" \
         TEST_INPUT_CAPTURE="$TEST_INPUT_CAPTURE" \
         TEST_ARGUMENT_CAPTURE="$TEST_ARGUMENT_CAPTURE" \
         PATH="$TEST_MOCK_BIN:/usr/bin:/bin" \
-        bash -s -- --token=test-token' \
+        bash -s --' \
     > "$DRIVER"
 chmod +x "$DRIVER"
 
@@ -166,7 +168,6 @@ cmp "$TEMP_DIR/expected-input" "$INPUT_CAPTURE" \
     || fail "main setup did not receive input from the controlling terminal"
 
 printf '%s\n' \
-    '--token=test-token' \
     '--domain=example.test' \
     '--consultant=support@example.test' > "$TEMP_DIR/expected-arguments"
 cmp "$TEMP_DIR/expected-arguments" "$ARGUMENT_CAPTURE" \
