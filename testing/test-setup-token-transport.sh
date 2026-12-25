@@ -3,7 +3,7 @@
 set -euo pipefail
 SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SETUP_SCRIPT=${SETUP_SCRIPT:-"$SCRIPT_DIR/../setup.sh"}
-TEMP_DIR=$(mktemp -d "${TMPDIR:?}/setup-transport.XXXXXX")
+TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/setup-transport.XXXXXX")
 trap 'rm -rf "$TEMP_DIR"' EXIT
 FIXTURE=not-a-real-token-transport-fixture
 export FIXTURE
