@@ -1,7 +1,7 @@
 #!/bin/bash
 # Offline contract: token input, child environment and command-line refusal.
 set -euo pipefail
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SETUP_SCRIPT=${SETUP_SCRIPT:-"$SCRIPT_DIR/../setup.sh"}
 TEMP_DIR=$(mktemp -d "${TMPDIR:?}/setup-transport.XXXXXX")
 trap 'rm -rf "$TEMP_DIR"' EXIT

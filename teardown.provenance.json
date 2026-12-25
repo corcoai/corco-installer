@@ -3,7 +3,7 @@
     {
       "file": "teardown.sh",
       "source_path": "deployment/scripts/teardown.sh",
-      "sha256": "48a9ee6b2cbf3c6f81d18dd1281daa3d611b0796385648809b25dbfeaae402b3"
+      "sha256": "cbfb383f187fc658968bc3a81b875aea7c68884287378c2e0d8277d468a870ee"
     },
     {
       "file": "TEARDOWN.md",
@@ -12,7 +12,7 @@
     }
   ],
   "source_repository": "corcoai/corco-platform",
-  "source_commit": "f18f88de5c370e99272e14ef0c7db8d17239831e",
-  "copied_on": "2026-10-17",
+  "source_commit": "1e64935749d72a2d7f98e7f6ab9ed8f37614d9af",
+  "copied_on": "2026-12-25",
   "note": "Copied byte-identical. Never edit these copies: change corco-platform, push it, re-copy, and update each sha256 and source_commit together. testing/test-teardown-provenance.py here and corco-platform's testing/test-installer-teardown-copy.py enforce it."
 }

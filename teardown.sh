@@ -46,7 +46,7 @@
 #
 # The directory the operator ran this from is kept too, for the commands the summary prints.
 INVOCATION_DIR="$(pwd -P)"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 TEARDOWN_SCRIPT="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 PLATFORM_ROOT="${CORCO_PLATFORM_ROOT:-}"
 if [ -z "$PLATFORM_ROOT" ]; then
@@ -2125,7 +2125,7 @@ echo ""
 operator_path() {
     local directory
     local file
-    directory="$(cd "$(dirname "$1")" && pwd -P)" || return 1
+    directory="$(CDPATH='' cd -- "$(dirname -- "$1")" && pwd -P)" || return 1
     file="$directory/$(basename "$1")"
     case "$file" in
         "$INVOCATION_DIR"/*) printf './%q' "${file#"$INVOCATION_DIR"/}" ;;

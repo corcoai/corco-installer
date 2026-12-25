@@ -150,6 +150,10 @@ jobs:
         # the runner's own python3.
         run: python3 testing/test-teardown-provenance.py
 
+      - name: Verify scripts find their own folder
+        # Refuse folder lookups that follow the caller's CDPATH.
+        run: python3 testing/test-scripts-find-own-folder.py
+
   doc-links:
     runs-on: ubuntu-latest
     steps:
