@@ -197,8 +197,10 @@ verify_destroy_plan_integrity() {
 # prose such as "not found" is deliberately not matched: "credential file not found after
 # connection reset" is a failure, and reading a failure as absence is how teardown used to
 # leave a state bucket in place and report it deleted.
+# Compute Engine names the one missing resource in its answer; anchor on "The resource <name> was not found"
+# so prose about a missing credential file still reads as a failure.
 gcloud_output_is_not_found() {
-    printf '%s\n' "$1" | grep -Eq '(^|[^[:alnum:]_])404([^[:alnum:]_]|$)|(^|[^[:alnum:]_])NOT_FOUND([^[:alnum:]_]|$)|(^|[[:space:]])Not found:|Requested entity was not found'
+    printf '%s\n' "$1" | grep -Eq '(^|[^[:alnum:]_])404([^[:alnum:]_]|$)|(^|[^[:alnum:]_])NOT_FOUND([^[:alnum:]_]|$)|(^|[[:space:]])Not found:|Requested entity was not found|(^|[[:space:]])The resource [^[:space:]]+ was not found'
 }
 
 # The one resource probe. Every gcloud call that asks whether a resource exists, reads a
