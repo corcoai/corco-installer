@@ -6,7 +6,7 @@
     },
     {
       "file": "check_doc_links.py",
-      "sha256": "65564b2827a648cf25ac3416a86fe25f9a257d1d08d61d6d4a931917e2ec5ec6"
+      "sha256": "464af19345535160f99aba87039f7f22384f23ca3172397efd53de58fd0e1cd5"
     },
     {
       "file": "repo.py",
@@ -15,7 +15,7 @@
   ],
   "source_repository": "corcoai/corco-tools",
   "source_dir": "corco_tools",
-  "source_commit": "06134ed011ef3acc4417da2a31235b9ff6df577e",
-  "copied_on": "2026-10-19",
+  "source_commit": "5c22f16a2a37c11af63bac43b2e977e2cd7855d2",
+  "copied_on": "2026-12-25",
   "note": "Vendored byte-identical. Never edit this copy: change corco-tools, re-copy, update sha256 and source_commit together. corco-tools test_doc_links_installer_copy.py enforces it."
 }

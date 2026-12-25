@@ -99,7 +99,7 @@ CROSS_REPO_HEAD = re.compile(r"((?:\.\./)+)(.*)", re.S)
 # Any inline link, split so the target alone can be replaced.
 LINK_TARGET = re.compile(r"(\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 
-FENCE = re.compile(r"^\s*(?:```|~~~)")
+FENCE_OPEN = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 
 # Targets that name something other than a path in this filesystem.
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "ftp://", "#")
@@ -141,6 +141,8 @@ def decode_target(target: str) -> tuple[str, str]:
 def strip_code(text: str) -> str:
     """Blank out fenced blocks and inline code spans, preserving line structure.
 
+    CommonMark fences close on the same character, sufficient length and no info string (CORCO-4322).
+
     Documentation about links contains things shaped like links. DEVELOPER_DOCUMENTATION.md
     documents the syntax as `[text](url)` and an earlier version of this check duly
     reported `url` as a broken link, which is the kind of false positive that gets a
@@ -153,13 +155,18 @@ def strip_code(text: str) -> str:
     silently makes the fixer skip links it should rewrite.
     """
     out = []
-    in_fence = False
+    fence_close = None
     for line in text.split("\n"):
-        if FENCE.match(line):
-            in_fence = not in_fence
+        if fence_close is not None:
+            if fence_close.fullmatch(line):
+                fence_close = None
             out.append(" " * len(line))
             continue
-        if in_fence:
+        opening = FENCE_OPEN.match(line)
+        if opening and not (opening[1][0] == "`" and "`" in opening[2]):
+            fence_close = re.compile(
+                r"[ \t]*" + re.escape(opening[1][0])
+                + "{" + str(len(opening[1])) + r",}[ \t]*")
             out.append(" " * len(line))
             continue
         # Inline spans, longest run of backticks first so ``a `b` c`` is one span.
